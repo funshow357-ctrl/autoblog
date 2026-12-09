@@ -15,27 +15,56 @@ FIELDS = ["main_keyword", "secondary_keywords", "status", "post_url"]
 UA = {"User-Agent": "Mozilla/5.0"}
 
 
-# ---------- Gemini ----------
-def gemini(prompt, json_out=False, tries=6):
+def parse_json(t):
+    t = re.sub(r"^```(?:json)?|```$", "", t.strip(), flags=re.M).strip()
+    return json.loads(re.search(r"\{.*\}", t, re.S).group(0))
+
+
+def _openai_style(name, url, key, model):
+    def fn(prompt, json_out):
+        r = requests.post(url, headers={"Authorization": f"Bearer {key}"},
+                          json={"model": model, "messages": [{"role": "user", "content": prompt}]},
+                          timeout=(15, 300))
+        r.raise_for_status()
+        return r.json()["choices"][0]["message"]["content"]
+    return name, fn
+
+
+def _gemini_call(prompt, json_out):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
     body = {"contents": [{"parts": [{"text": prompt}]}]}
     if json_out:
         body["generationConfig"] = {"responseMimeType": "application/json"}
-    for i in range(tries):
-        try:
-            r = requests.post(url, params={"key": GEMINI_KEY}, json=body, timeout=(15, 400))
-        except requests.exceptions.RequestException as e:
-            print("Gemini chậm hoặc lỗi mạng, thử lại:", e)
-            time.sleep(15 * (i + 1))
-            continue
-        if r.status_code in (429, 500, 503):
-            time.sleep(25 * (i + 1))
-            continue
-        r.raise_for_status()
-        text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-        time.sleep(5)
-        return text
-    raise RuntimeError("Gemini lỗi hoặc hết hạn mức")
+    r = requests.post(url, params={"key": GEMINI_KEY}, json=body, timeout=(15, 300))
+    r.raise_for_status()
+    return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+
+
+PROVIDERS = []
+if os.getenv("GROQ_API_KEY"):
+    PROVIDERS.append(_openai_style("groq", "https://api.groq.com/openai/v1/chat/completions",
+                     os.environ["GROQ_API_KEY"], os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")))
+if GEMINI_KEY:
+    PROVIDERS.append(("gemini", _gemini_call))
+if os.getenv("OPENROUTER_API_KEY"):
+    PROVIDERS.append(_openai_style("openrouter", "https://openrouter.ai/api/v1/chat/completions",
+                     os.environ["OPENROUTER_API_KEY"],
+                     os.getenv("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free")))
+
+
+def gemini(prompt, json_out=False):
+    if json_out:
+        prompt += "\n\nChỉ trả về JSON thuần, không giải thích, không bọc ```."
+    for round_ in range(3):
+        for name, fn in PROVIDERS:
+            try:
+                out = fn(prompt, json_out)
+                time.sleep(3)
+                return out
+            except Exception as e:
+                print(f"{name} lỗi, chuyển nhà cung cấp khác: {e}")
+        time.sleep(30 * (round_ + 1))
+    raise RuntimeError("Tất cả nhà cung cấp AI đều lỗi hoặc hết hạn mức")
 
 
 # ---------- 1. Nghiên cứu SERP ----------
