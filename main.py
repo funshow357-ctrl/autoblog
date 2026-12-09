@@ -98,7 +98,7 @@ phân bổ từ khóa phụ vào các H2. Trả về JSON đúng dạng:
 {{"title": "...(<=60 ký tự, chứa từ khóa chính)", "slug": "khong-dau-gach-noi",
 "meta_description": "...(<=155 ký tự)", "intent": "...",
 "sections": [{{"h2": "...", "points": ["ý cần viết", "..."], "keywords": ["..."]}}]}}"""
-    return json.loads(gemini(prompt, json_out=True))
+    return parse_json(gemini(prompt, json_out=True))
 
 
 # ---------- 3. Viết bài từng phần ----------
