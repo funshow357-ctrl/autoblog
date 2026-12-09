@@ -24,7 +24,7 @@ jobs:
           POST_STATUS: draft
           MAX_PER_RUN: "3"
           MIN_WORDS: "1200"
-          GEMINI_MODEL: gemini-flash-latest
+          GEMINI_MODEL: gemini-3.5-flash-lite
       - name: Luu trang thai
         run: |
           git config user.name "autoblog"
