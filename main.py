@@ -22,13 +22,18 @@ def gemini(prompt, json_out=False, tries=6):
     if json_out:
         body["generationConfig"] = {"responseMimeType": "application/json"}
     for i in range(tries):
-        r = requests.post(url, params={"key": GEMINI_KEY}, json=body, timeout=180)
+        try:
+            r = requests.post(url, params={"key": GEMINI_KEY}, json=body, timeout=(15, 400))
+        except requests.exceptions.RequestException as e:
+            print("Gemini chậm hoặc lỗi mạng, thử lại:", e)
+            time.sleep(15 * (i + 1))
+            continue
         if r.status_code in (429, 500, 503):
-            time.sleep(25 * (i + 1))  # chờ khi bị giới hạn free tier
+            time.sleep(25 * (i + 1))
             continue
         r.raise_for_status()
         text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-        time.sleep(5)  # giãn request để không vượt giới hạn/phút
+        time.sleep(5)
         return text
     raise RuntimeError("Gemini lỗi hoặc hết hạn mức")
 
