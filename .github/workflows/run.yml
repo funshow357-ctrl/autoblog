@@ -1,0 +1,33 @@
+name: auto-blog
+on:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python main.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          WP_URL: ${{ secrets.WP_URL }}
+          WP_USER: ${{ secrets.WP_USER }}
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+          POST_STATUS: draft
+          MAX_PER_RUN: "3"
+          MIN_WORDS: "1200"
+          GEMINI_MODEL: gemini-2.5-flash
+      - name: Luu trang thai
+        run: |
+          git config user.name "autoblog"
+          git config user.email "autoblog@users.noreply.github.com"
+          git add keywords.csv
+          git diff --staged --quiet || (git commit -m "update status" && git push)
